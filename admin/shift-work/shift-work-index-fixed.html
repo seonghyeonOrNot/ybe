@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교대근무 관리</title>
+</head>
+<body>
+<div id="loading" style="font:14px -apple-system,BlinkMacSystemFont,sans-serif;padding:24px">
+  교대근무 관리 화면을 불러오는 중입니다…
+</div>
+
+<script>
+(async function () {
+  try {
+    const files = ['payload-1.txt', 'payload-2.txt', 'payload-3.txt'];
+
+    const parts = await Promise.all(
+      files.map(async (file) => {
+        const response = await fetch(file, { cache: 'no-store' });
+        if (!response.ok) throw new Error(file + ' 로드 실패 (' + response.status + ')');
+        return (await response.text()).trim();
+      })
+    );
+
+    const base64 = parts.join('');
+    const binary = atob(base64);
+
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('이 브라우저는 gzip 압축 해제를 지원하지 않습니다.');
+    }
+
+    const decompressedStream = new Blob([bytes])
+      .stream()
+      .pipeThrough(new DecompressionStream('gzip'));
+
+    const html = await new Response(decompressedStream).text();
+
+    document.open();
+    document.write(html);
+    document.close();
+
+  } catch (e) {
+    console.error(e);
+    document.body.innerHTML =
+      '<pre style="padding:24px;color:#b42318;white-space:pre-wrap">' +
+      '화면을 불러오지 못했습니다.\n\n' +
+      String(e && e.message ? e.message : e) +
+      '</pre>';
+  }
+})();
+</script>
+</body>
+</html>
