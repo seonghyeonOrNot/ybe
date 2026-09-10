@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교대근무 관리</title>
+</head>
+<body>
+<div style="font:14px -apple-system,BlinkMacSystemFont,sans-serif;padding:24px">교대근무 관리 화면을 불러오는 중입니다…</div>
+<script>
+(async function () {
+  try {
+    const files = ['payload-1.txt','payload-2.txt','payload-3.txt'];
+    const parts = await Promise.all(files.map(f => fetch(f).then(r => {
+      if (!r.ok) throw new Error(f + ' 로드 실패');
+      return r.text();
+    })));
+    const b = atob(parts.join(''));
+    const bytes = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
+    const ds = new DecompressionStream('gzip');
+    const writer = ds.writable.getWriter();
+    await writer.write(bytes);
+    await writer.close();
+    const html = await new Response(ds.readable).text();
+    document.open();
+    document.write(html);
+    document.close();
+  } catch (e) {
+    document.body.innerHTML = '<pre style="padding:24px;color:#b42318">화면을 불러오지 못했습니다.\n' + e.message + '</pre>';
+  }
+})();
+</script>
+</body>
+</html>
