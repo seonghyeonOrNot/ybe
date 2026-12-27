@@ -7,15 +7,17 @@
 <link rel="stylesheet" href="../shared/components.css" />
 <style>
   /* 구성원 관리 전용 — 공용 컴포넌트에 없는 배치만 정의 */
+  .content-area { min-width: 0; } /* 넓은 표는 페이지가 아니라 표 영역 안에서 가로 스크롤 */
   .search-panel { display: flex; align-items: center; gap: 24px; padding: 14px 30px; background: #F5F6FB; border: 1px solid #E3E6EF; border-radius: 6px; margin-bottom: 28px; }
-  .search-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 28px; max-width: 1360px; }
+  .search-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 28px; max-width: 1360px; }
   .search-grid .filter-field { display: flex; background: #fff; border: 0; }
   .search-grid .filter-label { width: 140px; text-align: center; }
   .search-grid select, .search-grid input { flex: 1; min-width: 0; background: transparent; }
   .search-grid .date-row { grid-column: span 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .search-grid .date-type { width: 160px; border: 0; border-radius: var(--radius-filter-label); background: var(--color-primary); color: #fff; padding: 9px 20px; font: var(--font-body-weight) var(--font-body-size) var(--font-family); }
   .search-grid .date-box { flex: 1; min-width: 150px; background: #fff; border-radius: var(--radius-pill); padding: 0 14px 0 16px; display: flex; }
-  .search-grid .date-box input { padding: 8px 0; }
+  .search-grid .date-box input { padding: 8px 0; border: 0; outline: none; font: var(--font-body-weight) var(--font-body-size) var(--font-family); color: var(--color-text); }
+  .search-grid .date-box:focus-within { box-shadow: 0 0 0 2px var(--color-secondary); }
   .search-grid .sr-only, .page-size-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .btn.search-btn { flex: none; width: 90px; height: 86px; border-radius: 12px; }
 
@@ -25,13 +27,23 @@
   .summary-row .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
   table.ybe-table { table-layout: fixed; min-width: 1360px; }
+  table.ybe-table thead th, table.ybe-table tbody td { padding-left: 6px; padding-right: 6px; }
   table.ybe-table tbody td { word-break: keep-all; line-height: 1.45; }
+  table.ybe-table tbody td.date, table.ybe-table .btn.small { white-space: nowrap; }
   table.ybe-table thead th .sort-btn { border: 0; background: transparent; color: #fff; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
   .state-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--color-badge-cyan-text); margin-right: 6px; vertical-align: -1px; }
   .state-active { color: #0077B3; }
   .state-leave { color: var(--color-text-muted); }
-  .state-leave + .state-dot, .dot-leave { background: var(--color-field-locked); }
-  .chk { background: #fff; }
+  .dot-leave { background: var(--color-field-locked); }
+  table.ybe-table thead th .sort-btn:disabled { color: var(--color-field-locked); cursor: not-allowed; }
+  table.ybe-table tbody td.sorted { background: #F1F4FF; color: var(--color-primary); font-weight: 800; }
+  .chk:not(.invert) { background: #fff; }
+
+  .modal.member-modal { width: 760px; }
+  .member-modal .form-grid { margin-top: 22px; }
+  .member-modal .form-row .input-pill { width: 260px; background: #fff; }
+  .member-modal .req { color: var(--color-warn-text); }
+  .member-modal .detail-value { white-space: pre-line; }
 
   .pager-row { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px; }
   .pagination { margin-top: 0; }
@@ -78,11 +90,11 @@
         </div>
         <div class="filter-field">
           <label class="filter-label" for="fRank">직위</label>
-          <select id="fRank"><option>전체</option></select>
+          <select id="fRank"></select>
         </div>
         <div class="filter-field">
           <label class="filter-label" for="fDuty">직책</label>
-          <select id="fDuty"><option>전체</option></select>
+          <select id="fDuty"></select>
         </div>
         <div class="filter-field">
           <label class="filter-label" for="fDept">부서</label>
@@ -109,13 +121,13 @@
 
     <div class="summary-row">
       <div class="summary-box">
-        <div>이용 인원 <b>61</b> / 계약 인원 <b>9,999</b></div>
-        <div>총 인원 <b>98</b> / 재직 <b>60</b> / 휴직 <b>1</b> / 퇴직 <b>37</b></div>
+        <div>이용 인원 <b id="statUsed"></b> / 계약 인원 <b id="statContract"></b></div>
+        <div>총 인원 <b id="statTotal"></b> / 재직 <b id="statActive"></b> / 휴직 <b id="statLeave"></b> / 퇴직 <b id="statRetired"></b></div>
       </div>
       <div class="actions">
-        <button type="button" class="btn point">구성원 등록</button>
-        <button type="button" class="btn point">구성원 관리</button>
-        <button type="button" class="btn outline point">다운로드</button>
+        <button type="button" class="btn point" id="btnAdd">구성원 등록</button>
+        <button type="button" class="btn point" id="btnManage">구성원 관리</button>
+        <button type="button" class="btn outline point" id="btnDownload">다운로드</button>
       </div>
     </div>
 
@@ -128,8 +140,8 @@
           <tr>
             <th><span class="chk invert" id="chkAll" role="checkbox" tabindex="0" aria-label="전체 선택" aria-checked="false"></span></th>
             <th>번호</th><th>사번</th><th>부서</th><th>이름</th><th>직위</th><th>직책</th><th>근무지</th><th>근무 유형</th><th>계정 아이디</th><th>재직 여부</th>
-            <th><button type="button" class="sort-btn" data-sort="hire" aria-label="입사일 정렬">입사일 <span aria-hidden="true">⇅</span></button></th>
-            <th><button type="button" class="sort-btn" data-sort="leave" aria-label="퇴사일 정렬">퇴사일 <span aria-hidden="true">⇅</span></button></th>
+            <th data-sort-head="hire"><button type="button" class="sort-btn" data-sort="hire">입사일 <span class="arrow" aria-hidden="true">⇅</span></button></th>
+            <th data-sort-head="leave"><button type="button" class="sort-btn" data-sort="leave">퇴사일 <span class="arrow" aria-hidden="true">⇅</span></button></th>
             <th>인사카드</th>
           </tr>
         </thead>
@@ -147,67 +159,113 @@
   </main>
 </div>
 
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
 <script>
 /* 샘플 데이터 — 실제 연동 시 API 응답으로 교체 */
 var ROWS = [
-  { no:1, code:"60YHTEST2", dept:"운영팀/본사", name:"yhdb", rank:"차장", duty:"차장", site:"전체", type:"기본 근무", id:"nc_test@yhdb.kr", state:"재직", hire:"2026-08-21", leave:"" },
-  { no:2, code:"61YHTEST2", dept:"경영부", name:"박박박", rank:"차장", duty:"", site:"성우 집", type:"기본 근무", id:"nc_test_1@yhdb.kr", state:"재직", hire:"2023-12-12", leave:"" },
-  { no:3, code:"66YHTEST2", dept:"운영팀/본사", name:"킴킴킴_소창근로기준<br>(임사원)", rank:"차장", duty:"", site:"전체", type:"기본 근무", id:"11223@yhdb.kr", state:"재직", hire:"2026-05-16", leave:"" },
-  { no:4, code:"57YHTEST2", dept:"하위 부서 테스트 2", name:"김연자", rank:"상무", duty:"", site:"지사123", type:"기본 근무", id:"va@yhdb.kr", state:"재직", hire:"2022-12-05", leave:"" },
-  { no:5, code:"50YHTEST2", dept:"신규기능 테스트 적극참여부", name:"dev_권태성", rank:"상무", duty:"", site:"비콘 근무지", type:"기본 근무", id:"dev_t@yhdb.kr", state:"재직", hire:"2026-03-05", leave:"" },
-  { no:6, code:"51YHTEST2", dept:"신규기능 테스트 적극참여부", name:"dev_최성우", rank:"상무", duty:"", site:"비콘 근무지 외1", type:"시차 근무", id:"dev_csw@yhdb.kr", state:"재직", hire:"2026-03-05", leave:"" },
-  { no:7, code:"55YHTEST2", dept:"총무팀_", name:"test", rank:"상무", duty:"", site:"성우 집", type:"교대 근무", id:"insertTest@yhdb.kr", state:"재직", hire:"2026-07-02", leave:"" },
-  { no:8, code:"46YHTEST2", dept:"하위 부서 테스트 2", name:"두원럼", rank:"부장", duty:"", site:"서울 근무지", type:"기본 근무", id:"numbertwo@yhdb.kr", state:"재직", hire:"2026-03-24", leave:"" }
+  { code:"60YHTEST2", dept:"운영팀/본사", name:"yhdb", rank:"차장", duty:"차장", site:"전체", type:"기본 근무", id:"nc_test@yhdb.kr", state:"재직", hire:"2026-08-21", leave:"" },
+  { code:"61YHTEST2", dept:"경영부", name:"박박박", rank:"차장", duty:"", site:"성우 집", type:"기본 근무", id:"nc_test_1@yhdb.kr", state:"재직", hire:"2023-12-12", leave:"" },
+  { code:"66YHTEST2", dept:"운영팀/본사", name:"킴킴킴_소창근로기준\n(임사원)", rank:"차장", duty:"", site:"전체", type:"기본 근무", id:"11223@yhdb.kr", state:"재직", hire:"2026-05-16", leave:"" },
+  { code:"57YHTEST2", dept:"하위 부서 테스트 2", name:"김연자", rank:"상무", duty:"", site:"지사123", type:"기본 근무", id:"va@yhdb.kr", state:"재직", hire:"2022-12-05", leave:"" },
+  { code:"50YHTEST2", dept:"신규기능 테스트 적극참여부", name:"dev_권태성", rank:"상무", duty:"", site:"비콘 근무지", type:"기본 근무", id:"dev_t@yhdb.kr", state:"재직", hire:"2026-03-05", leave:"" },
+  { code:"51YHTEST2", dept:"신규기능 테스트 적극참여부", name:"dev_최성우", rank:"상무", duty:"", site:"비콘 근무지 외1", type:"시차 근무", id:"dev_csw@yhdb.kr", state:"재직", hire:"2026-03-05", leave:"" },
+  { code:"55YHTEST2", dept:"총무팀_", name:"test", rank:"상무", duty:"", site:"성우 집", type:"교대 근무", id:"insertTest@yhdb.kr", state:"재직", hire:"2026-07-02", leave:"" },
+  { code:"46YHTEST2", dept:"하위 부서 테스트 2", name:"두원럼", rank:"부장", duty:"", site:"서울 근무지", type:"기본 근무", id:"numbertwo@yhdb.kr", state:"재직", hire:"2026-03-24", leave:"" },
+  { code:"[예시]R01", dept:"경영부", name:"[퇴직자 A]", rank:"과장", duty:"", site:"전체", type:"기본 근무", id:"retired_a@yhdb.kr", state:"퇴직", hire:"2021-04-01", leave:"2025-11-30" },
+  { code:"[예시]R02", dept:"운영팀/본사", name:"[퇴직자 B]", rank:"대리", duty:"", site:"전체", type:"기본 근무", id:"retired_b@yhdb.kr", state:"퇴직", hire:"2024-02-13", leave:"2026-06-15" },
+  { code:"[예시]R03", dept:"총무팀_", name:"[퇴직자 C]", rank:"사원", duty:"", site:"전체", type:"기본 근무", id:"retired_c@yhdb.kr", state:"퇴직", hire:"2026-03-05", leave:"2026-09-01" }
 ];
+/* 전사 집계 — 목록은 일부 샘플이므로 행 수와 별개로 관리하고, 등록 시에만 증가 */
+var STATS = { contract: 9999, active: 60, leave: 1, retired: 37 };
+var RANKS = ["사원", "대리", "과장", "차장", "부장", "상무"];
+var WORK_TYPES = ["기본 근무", "시차 근무", "선택 근무", "교대 근무"]; /* data/catalog/attendance/03_work_type.tsv */
+var NO_DUTY = "미지정";
 
-var state = { page: 1, size: 10, sortKey: "no", sortDir: "asc", checked: {}, q: {} };
+var state = { page: 1, size: 10, sortKey: null, sortDir: "asc", checked: {}, q: { status: "재직+휴직" }, modal: null };
 function $(id) { return document.getElementById(id); }
-function text(s) { return String(s).replace(/<br>/g, " "); }
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function oneLine(s) { return String(s).replace(/\n/g, " "); }
+function has(value, q) { return oneLine(value).toLowerCase().indexOf(q.toLowerCase()) >= 0; }
+function uniq(key) {
+  return ROWS.map(function (r) { return r[key]; }).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; });
+}
+function options(list, selected) {
+  return list.map(function (o) { return '<option' + (o === selected ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join("");
+}
 
 function filtered() {
   var q = state.q;
   var out = ROWS.filter(function (r) {
-    if (q.status === "재직" && r.state !== "재직") return false;
-    if (q.status === "휴직" && r.state !== "휴직") return false;
-    if (q.status === "퇴직" && r.state !== "퇴직") return false;
-    if (q.status === "재직+휴직" && r.state === "퇴직") return false;
-    if (q.dept && r.dept.indexOf(q.dept) < 0) return false;
-    if (q.id && r.id.indexOf(q.id) < 0) return false;
-    if (q.name && (text(r.name) + r.code).toLowerCase().indexOf(q.name.toLowerCase()) < 0) return false;
+    if (q.status === "재직+휴직" ? r.state === "퇴직" : r.state !== q.status) return false;
+    if (q.rank && r.rank !== q.rank) return false;
+    if (q.duty && (r.duty || NO_DUTY) !== q.duty) return false;
+    if (q.dept && !has(r.dept, q.dept)) return false;
+    if (q.id && !has(r.id, q.id)) return false;
+    if (q.name && !has(r.name, q.name) && !has(r.code, q.name)) return false;
     var d = q.dateType === "퇴사일" ? r.leave : r.hire;
     if ((q.from || q.to) && !d) return false;
     if (q.from && d < q.from) return false;
     if (q.to && d > q.to) return false;
     return true;
   });
-  var dir = state.sortDir === "asc" ? 1 : -1;
-  out.sort(function (a, b) {
-    var ka = state.sortKey === "no" ? a.no : (state.sortKey === "hire" ? a.hire : a.leave);
-    var kb = state.sortKey === "no" ? b.no : (state.sortKey === "hire" ? b.hire : b.leave);
-    return (ka < kb ? -1 : ka > kb ? 1 : 0) * dir;
+  /* 날짜 없는 행은 방향과 무관하게 맨 아래, 같은 날짜는 사번 오름차순 */
+  var k = state.sortKey, dir = state.sortDir === "asc" ? 1 : -1;
+  if (k) out.sort(function (a, b) {
+    if (a[k] !== b[k]) {
+      if (!a[k]) return 1;
+      if (!b[k]) return -1;
+      return (a[k] < b[k] ? -1 : 1) * dir;
+    }
+    return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
   });
   return out;
 }
+function pageRows() { return filtered().slice((state.page - 1) * state.size, state.page * state.size); }
+
+function renderStats() {
+  var used = STATS.active + STATS.leave;
+  var v = { statUsed: used, statContract: STATS.contract, statTotal: used + STATS.retired, statActive: STATS.active, statLeave: STATS.leave, statRetired: STATS.retired };
+  Object.keys(v).forEach(function (id) { $(id).textContent = v[id].toLocaleString("ko-KR"); });
+}
+function renderFilterOptions() {
+  var ranks = uniq("rank").sort(function (a, b) { return RANKS.indexOf(a) - RANKS.indexOf(b); });
+  $("fRank").innerHTML = '<option value="">전체</option>' + options(ranks, $("fRank").value);
+  $("fDuty").innerHTML = '<option value="">전체</option>' + options(uniq("duty").concat(NO_DUTY), $("fDuty").value);
+}
 
 function render() {
+  /* 조회 결과에 퇴사일이 없으면 퇴사일 정렬은 비활성 */
+  var canSortLeave = filtered().some(function (r) { return r.leave; });
+  if (state.sortKey === "leave" && !canSortLeave) state.sortKey = null;
+
   var all = filtered();
   var pages = Math.max(1, Math.ceil(all.length / state.size));
   if (state.page > pages) state.page = pages;
-  var rows = all.slice((state.page - 1) * state.size, state.page * state.size);
+  var rows = pageRows();
+  var base = (state.page - 1) * state.size;
 
-  $("tbody").innerHTML = rows.length ? rows.map(function (r) {
-    var on = !!state.checked[r.no];
+  $("tbody").innerHTML = rows.length ? rows.map(function (r, i) {
+    var on = !!state.checked[r.code], active = r.state === "재직", code = esc(r.code);
     return '<tr>' +
-      '<td><span class="chk' + (on ? ' on' : '') + '" role="checkbox" tabindex="0" aria-checked="' + on + '" aria-label="' + r.no + '번 선택" data-no="' + r.no + '"></span></td>' +
-      '<td>' + r.no + '</td><td>' + r.code + '</td><td>' + r.dept + '</td><td>' + r.name + '</td><td>' + r.rank + '</td><td>' + r.duty + '</td><td>' + r.site + '</td><td>' + r.type + '</td><td>' + r.id + '</td>' +
-      '<td><span class="state-dot' + (r.state === "재직" ? '' : ' dot-leave') + '"></span><span class="' + (r.state === "재직" ? 'state-active' : 'state-leave') + '">' + r.state + '</span></td>' +
-      '<td>' + r.hire + '</td><td>' + (r.leave || '-') + '</td>' +
-      '<td><button type="button" class="btn positive small">상세</button></td></tr>';
+      '<td><span class="chk' + (on ? ' on' : '') + '" role="checkbox" tabindex="0" aria-checked="' + on + '" aria-label="' + esc(oneLine(r.name)) + ' 선택" data-code="' + code + '"></span></td>' +
+      '<td>' + (base + i + 1) + '</td><td>' + code + '</td><td>' + esc(r.dept) + '</td><td>' + esc(r.name).replace(/\n/g, "<br>") + '</td><td>' + esc(r.rank) + '</td><td>' + esc(r.duty) + '</td><td>' + esc(r.site) + '</td><td>' + esc(r.type) + '</td><td>' + esc(r.id) + '</td>' +
+      '<td><span class="state-dot' + (active ? '' : ' dot-leave') + '"></span><span class="' + (active ? 'state-active' : 'state-leave') + '">' + esc(r.state) + '</span></td>' +
+      '<td class="date' + (state.sortKey === "hire" ? ' sorted' : '') + '">' + r.hire + '</td><td class="date' + (state.sortKey === "leave" ? ' sorted' : '') + '">' + (r.leave || '-') + '</td>' +
+      '<td><button type="button" class="btn positive small" data-detail="' + code + '" aria-label="' + esc(oneLine(r.name)) + ' 인사카드 상세">상세</button></td></tr>';
   }).join("") : '<tr><td colspan="14"><div class="empty-state">조회된 구성원이 없습니다.</div></td></tr>';
 
-  var allOn = rows.length && rows.every(function (r) { return state.checked[r.no]; });
+  var allOn = rows.length > 0 && rows.every(function (r) { return state.checked[r.code]; });
   $("chkAll").className = "chk invert" + (allOn ? " on" : "");
-  $("chkAll").setAttribute("aria-checked", String(!!allOn));
+  $("chkAll").setAttribute("aria-checked", String(allOn));
+
+  document.querySelectorAll("[data-sort-head]").forEach(function (th) {
+    var k = th.getAttribute("data-sort-head"), on = state.sortKey === k, asc = state.sortDir === "asc";
+    th.setAttribute("aria-sort", !on ? "none" : asc ? "ascending" : "descending");
+    th.querySelector(".arrow").textContent = !on ? "⇅" : asc ? "▲" : "▼";
+    if (k === "leave") th.querySelector("button").disabled = !canSortLeave;
+  });
 
   var start = Math.floor((state.page - 1) / 5) * 5 + 1;
   var h = nav("«", 1, state.page === 1, "처음") + nav("‹", state.page - 1, state.page === 1, "이전");
@@ -221,9 +279,113 @@ function nav(label, target, disabled, aria) {
   return '<div class="page nav' + (disabled ? ' disabled' : '') + '" ' + (disabled ? '' : 'data-page="' + target + '" ') + 'aria-label="' + aria + '">' + label + '</div>';
 }
 
+/* ---------- 모달 (등록 / 인사카드 상세) ---------- */
+var FORM_FIELDS = [
+  { key: "code",  label: "사번", required: true, attrs: 'maxlength="20"' },
+  { key: "name",  label: "이름", required: true, attrs: 'maxlength="30"' },
+  { key: "id",    label: "계정 아이디", required: true, attrs: 'type="email" placeholder="name@company.com"' },
+  { key: "dept",  label: "부서", required: true, list: function () { return uniq("dept"); } },
+  { key: "rank",  label: "직위", required: true, list: function () { return RANKS; } },
+  { key: "duty",  label: "직책", attrs: 'maxlength="20" placeholder="없으면 비워 두세요"' },
+  { key: "site",  label: "근무지", required: true, list: function () { return uniq("site"); } },
+  { key: "type",  label: "근무 유형", required: true, list: function () { return WORK_TYPES; } },
+  { key: "state", label: "재직 여부", required: true, list: function () { return ["재직", "휴직"]; } },
+  { key: "hire",  label: "입사일", required: true, attrs: 'type="date"' }
+];
+function openModal(modal) {
+  state.modal = modal;
+  renderModal();
+  var first = document.querySelector("#modalRoot input, #modalRoot .modal-footer button");
+  if (first) first.focus();
+}
+function closeModal() { state.modal = null; renderModal(); }
+
+function renderModal() {
+  var m = state.modal, title, body, footer;
+  if (!m) { $("modalRoot").innerHTML = ""; return; }
+  if (m.kind === "add") {
+    title = "구성원 등록";
+    body = '<form id="addForm" novalidate><div class="form-grid">' + FORM_FIELDS.map(function (f) {
+      var id = "add_" + f.key;
+      return '<label class="key" for="' + id + '">' + f.label + (f.required ? ' <span class="req" aria-hidden="true">*</span>' : '') + '</label><div class="form-row">' +
+        (f.list ? '<select class="input-pill" id="' + id + '">' + options(f.list()) + '</select>'
+                : '<input class="input-pill" id="' + id + '" ' + f.attrs + ' aria-describedby="' + id + '_err" />') +
+        '<span class="helper warn" id="' + id + '_err"></span></div>';
+    }).join("") + '</div></form>';
+    footer = '<button type="button" class="btn outline point" data-close-modal="1">취소</button><button type="submit" form="addForm" class="btn point">저장</button>';
+  } else {
+    var r = ROWS.filter(function (x) { return x.code === m.code; })[0];
+    title = "인사카드 상세";
+    body = '<div class="detail-grid">' + [["이름", r.name], ["사번", r.code], ["부서", r.dept], ["계정 아이디", r.id], ["직위", r.rank], ["직책", r.duty], ["근무지", r.site], ["근무 유형", r.type], ["재직 여부", r.state], ["입사일", r.hire], ["퇴사일", r.leave]].map(function (d) {
+      return '<div class="detail-item"><span class="detail-label">' + d[0] + '</span><span class="detail-value">' + esc(d[1] || "-") + '</span></div>';
+    }).join("") + '</div>';
+    footer = '<button type="button" class="btn outline point" data-close-modal="1">닫기</button>';
+  }
+  $("modalRoot").innerHTML = '<div class="modal-overlay"><div class="modal mid member-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">' +
+    '<div class="modal-header"><h2 id="modalTitle">' + title + '</h2><button type="button" class="modal-close" data-close-modal="1" aria-label="닫기">✕</button></div>' +
+    body + '<div class="modal-footer">' + footer + '</div></div></div>';
+}
+
+function saveMember() {
+  var row = { leave: "" }, firstBad = null;
+  FORM_FIELDS.forEach(function (f) { row[f.key] = $("add_" + f.key).value.trim(); });
+  function taken(key) { return ROWS.some(function (r) { return r[key].toLowerCase() === row[key].toLowerCase(); }); }
+  FORM_FIELDS.forEach(function (f) {
+    var err = "", v = row[f.key];
+    if (f.required && !v) err = "필수 입력 항목입니다.";
+    else if (f.key === "id" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) err = "이메일 형식으로 입력해 주세요.";
+    else if (f.key === "code" && taken("code")) err = "이미 등록된 사번입니다.";
+    else if (f.key === "id" && taken("id")) err = "이미 등록된 계정 아이디입니다.";
+    $("add_" + f.key + "_err").textContent = err;
+    if (err && !firstBad) firstBad = $("add_" + f.key);
+  });
+  if (firstBad) { firstBad.focus(); return; }
+  ROWS.push(row);
+  STATS[row.state === "재직" ? "active" : "leave"]++;
+  closeModal();
+  /* 등록 결과가 바로 보이도록 검색 조건·정렬을 초기화하고 마지막 페이지로 이동 */
+  $("searchForm").reset();
+  state.q = { status: "재직+휴직" };
+  state.sortKey = null;
+  state.page = Math.ceil(filtered().length / state.size);
+  renderStats(); renderFilterOptions(); render();
+  showToast(row.name + "님을 등록했습니다.");
+}
+
+/* ---------- 다운로드 (조회 결과 전체, 엑셀에서 열리는 CSV) ---------- */
+function csvCell(v) {
+  v = oneLine(v);
+  if (/^[=+\-@]/.test(v)) v = "'" + v; /* 수식으로 실행되지 않도록 */
+  return '"' + v.replace(/"/g, '""') + '"';
+}
+function downloadCsv() {
+  var rows = filtered();
+  if (!rows.length) return showToast("내려받을 구성원이 없습니다.");
+  var cols = [["사번", "code"], ["부서", "dept"], ["이름", "name"], ["직위", "rank"], ["직책", "duty"], ["근무지", "site"], ["근무 유형", "type"], ["계정 아이디", "id"], ["재직 여부", "state"], ["입사일", "hire"], ["퇴사일", "leave"]];
+  var lines = [["번호"].concat(cols.map(function (c) { return c[0]; }))].concat(rows.map(function (r, i) {
+    return [i + 1].concat(cols.map(function (c) { return r[c[1]]; }));
+  }));
+  var csv = "\uFEFF" + lines.map(function (l) { return l.map(csvCell).join(","); }).join("\r\n");
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "구성원_목록.csv";
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  showToast("조회된 " + rows.length + "건을 내려받습니다.");
+}
+
+var toastTimer = null;
+function showToast(text) {
+  clearTimeout(toastTimer);
+  $("toastRoot").innerHTML = '<div class="toast" role="status">' + esc(text) + '</div>';
+  toastTimer = setTimeout(function () { $("toastRoot").innerHTML = ""; }, 2600);
+}
+
+/* ---------- 이벤트 ---------- */
 $("searchForm").addEventListener("submit", function (e) {
   e.preventDefault();
-  state.q = { status: $("fStatus").value, dept: $("fDept").value.trim(), id: $("fId").value.trim(), name: $("fName").value.trim(), dateType: $("fDateType").value, from: $("fFrom").value, to: $("fTo").value };
+  if ($("fFrom").value && $("fTo").value && $("fFrom").value > $("fTo").value) return showToast("종료일이 시작일보다 빠릅니다.");
+  state.q = { status: $("fStatus").value, rank: $("fRank").value, duty: $("fDuty").value, dept: $("fDept").value.trim(), id: $("fId").value.trim(), name: $("fName").value.trim(), dateType: $("fDateType").value, from: $("fFrom").value, to: $("fTo").value };
   state.page = 1;
   render();
 });
@@ -235,28 +397,44 @@ $("pagination").addEventListener("click", function (e) {
 document.querySelectorAll(".sort-btn").forEach(function (b) {
   b.addEventListener("click", function () {
     var k = b.getAttribute("data-sort");
-    state.sortDir = state.sortKey === k && state.sortDir === "asc" ? "desc" : "asc";
-    state.sortKey = k;
+    /* 오름차순 → 내림차순 → 해제(등록순) */
+    if (state.sortKey !== k) { state.sortKey = k; state.sortDir = "asc"; }
+    else if (state.sortDir === "asc") state.sortDir = "desc";
+    else state.sortKey = null;
     render();
   });
 });
 function toggleRow(el) {
-  var no = el.getAttribute("data-no");
-  if (no) { state.checked[no] = !state.checked[no]; render(); return; }
+  var code = el.getAttribute("data-code");
+  if (code) { state.checked[code] = !state.checked[code]; render(); return; }
   if (el.id === "chkAll") {
-    var all = filtered().slice((state.page - 1) * state.size, state.page * state.size);
-    var on = !all.every(function (r) { return state.checked[r.no]; });
-    all.forEach(function (r) { state.checked[r.no] = on; });
+    var all = pageRows();
+    var on = !all.every(function (r) { return state.checked[r.code]; });
+    all.forEach(function (r) { state.checked[r.code] = on; });
     render();
   }
 }
-document.addEventListener("click", function (e) { var c = e.target.closest(".chk"); if (c) toggleRow(c); });
+$("btnAdd").addEventListener("click", function () { openModal({ kind: "add" }); });
+$("btnDownload").addEventListener("click", downloadCsv);
+$("btnManage").addEventListener("click", function () {
+  var n = Object.keys(state.checked).filter(function (k) { return state.checked[k]; }).length;
+  showToast(n ? "선택한 " + n + "명의 일괄 관리 기능은 준비 중입니다." : "관리할 구성원을 먼저 선택해 주세요.");
+});
+$("modalRoot").addEventListener("submit", function (e) { e.preventDefault(); saveMember(); });
+document.addEventListener("click", function (e) {
+  var c = e.target.closest(".chk"), d = e.target.closest("[data-detail]");
+  if (c) toggleRow(c);
+  else if (d) openModal({ kind: "detail", code: d.getAttribute("data-detail") });
+  else if (e.target.closest("[data-close-modal]")) closeModal();
+});
 document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && state.modal) return closeModal();
   var c = e.target.closest && e.target.closest(".chk");
   if (c && (e.key === " " || e.key === "Enter")) { e.preventDefault(); toggleRow(c); }
 });
 
-state.q = { status: "재직+휴직" };
+renderStats();
+renderFilterOptions();
 render();
 </script>
 </body>
