@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 TITLE="$(jq -r '.issue.title' "$GITHUB_EVENT_PATH")"
 BODY="$(jq -r '.issue.body // ""' "$GITHUB_EVENT_PATH")"
 LABELS_CSV="$(jq -r '.issue.labels[].name' "$GITHUB_EVENT_PATH" | paste -sd ", " -)"
@@ -81,6 +83,9 @@ if [ ! -s required_outputs.md ]; then
 EOF
 fi
 
+# 모델은 저장소 파일을 읽을 수 없으므로 카탈로그 내용을 프롬프트에 직접 넣는다.
+python3 "$SCRIPT_DIR/select_catalog.py" > catalog_context.md
+
 cat > prompt.txt <<EOF
 너는 PM/개발/QA/운영을 위한 실무 리뷰어다.
 Output language: Korean
@@ -101,6 +106,19 @@ ${BODY}
 
 [Labels]
 ${LABELS_CSV}
+
+[Catalog]
+아래는 저장소의 data/catalog 에서 이 이슈와 관련해 뽑아 온 실제 내용이다. 파일을 따로 열 필요가 없다.
+- 우선순위: 근태 기준 데이터(TSV) > 이슈 본문 > 추정
+- 이슈가 "Query로 검색"하라고 하면 아래 "features.csv 관련 기능"을 그 검색 결과로 사용한다. Query가 (empty)여도 마찬가지다.
+- 상태/정책/지표/설정은 canonical_key, 기능은 feature_id 로 인용한다.
+- "카탈로그 매칭 실패"는 아래에 관련 항목이 실제로 없을 때만 쓴다. 카탈로그에 없는 내용은 "가정"으로 구분한다.
+
+EOF
+
+cat catalog_context.md >> prompt.txt
+
+cat >> prompt.txt <<'EOF'
 
 [Required Outputs by Label]
 EOF
